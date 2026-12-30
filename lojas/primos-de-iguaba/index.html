@@ -3964,9 +3964,66 @@ ${stopsHtml}</body></html>`;
     };
   }
 
+  // Licença temporária direta por slug da loja (independe do terminal/dispositivo)
+  const AUTHORIZED_CLOUD_SLUGS = {
+    "primos-de-iguaba": {
+      label: "Primos de Iguaba",
+      expYmd: "20270114",
+      expLabel: "14/01/2027",
+      deviceCode: "WEB-PRIMOS-IGUABA"
+    }
+  };
+
+  function getAuthorizedCloudSlugLicense() {
+    try {
+      const slug = (typeof detectClientSlugFromUrl === "function" ? detectClientSlugFromUrl() : "") || "";
+      const key = String(slug).toLowerCase().trim();
+      if (!key || !AUTHORIZED_CLOUD_SLUGS[key]) return null;
+      const entry = AUTHORIZED_CLOUD_SLUGS[key];
+      const ymd = String(entry.expYmd || "").replace(/[^0-9]/g, "");
+      if (ymd.length === 8) {
+        const y = Number(ymd.slice(0, 4));
+        const m = Number(ymd.slice(4, 6));
+        const d = Number(ymd.slice(6, 8));
+        const expTs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+        const now = Date.now();
+        if (now > expTs) {
+          return {
+            mode: "expired",
+            lifetime: false,
+            daysLeft: 0,
+            expLabel: entry.expLabel || formatYmdBr(ymd),
+            lic: { deviceCode: entry.deviceCode },
+            fromServer: false,
+            authorizedSlug: key
+          };
+        }
+        const daysLeft = Math.max(1, Math.ceil((expTs - now) / 86400000));
+        return {
+          mode: "active",
+          lifetime: false,
+          daysLeft,
+          expLabel: entry.expLabel || formatYmdBr(ymd),
+          lic: { deviceCode: entry.deviceCode },
+          fromServer: false,
+          authorizedSlug: key
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function getLicenseStatus() {
     const cloudLic = getSyncedCloudLicense();
+    const slugLic = getAuthorizedCloudSlugLicense();
+    if (slugLic && slugLic.mode === "active") {
+      if (cloudLic && cloudLic.mode === "active" && (cloudLic.lifetime || cloudLic.daysLeft > slugLic.daysLeft)) {
+        return cloudLic;
+      }
+      return slugLic;
+    }
     if (cloudLic) return cloudLic;
+    if (slugLic) return slugLic;
     if (serverLicenseCache && serverLicenseCache.loaded) {
       return {
         mode: serverLicenseCache.mode,
