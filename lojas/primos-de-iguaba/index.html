@@ -1793,7 +1793,7 @@
       const qs = new URLSearchParams(window.location.search || "");
       const param = (qs.get("cliente") || qs.get("loja") || qs.get("doc") || "").trim();
       if (param) return param.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
-      if (/^https?:\/\//i.test(window.location.protocol)) {
+      if (/^https?:$/i.test(window.location.protocol)) {
         const parts = (window.location.pathname || "/").split("/").filter(Boolean);
         // Remove index.html / index_web.html se estiver na URL
         if (parts.length && /\.html?$/i.test(parts[parts.length - 1])) parts.pop();
