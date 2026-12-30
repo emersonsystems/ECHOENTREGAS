@@ -1893,6 +1893,8 @@
         serverStateVersion = nextVer;
         serverSyncAvailable = true;
         setNetStatus(true, `Cloud v${serverStateVersion}`);
+          const fbd = document.getElementById("fbDot"); if (fbd) fbd.style.background = "var(--success)";
+          const fbl = document.getElementById("fbNetLabel"); if (fbl) fbl.textContent = "Firebase Nuvem";
       } else {
         const res = await fetch(`${getApiBase()}/api/state`, {
           method: "POST",
@@ -3125,7 +3127,7 @@ ${stopsHtml}</body></html>`;
         autoSync: fbCfg.autoSync,
         updatedAt: nowTs
       };
-      saveState();
+      saveState(false, isCloudEnabled());
     }
     setupFbAutoSync();
   }
@@ -3235,8 +3237,30 @@ ${stopsHtml}</body></html>`;
     }
   }
 
+  function isLocalBridgeDisabledInCloud() {
+    if (!isCloudEnabled()) return false;
+    const u = String((fbCfg && fbCfg.url) || "").trim();
+    if (!u) return true;
+    try {
+      const origin = window.location.origin.replace(/\/+$/, "");
+      if (u.replace(/\/+$/, "") === origin && /github\.io|firebaseapp\.com|web\.app/i.test(origin)) return true;
+    } catch (_) {}
+    return false;
+  }
+
   async function syncFirebirdOrders(silent = false, redetectar = false) {
     saveFbCfg();
+    if (isLocalBridgeDisabledInCloud()) {
+      if (!state.fbSettings) state.fbSettings = {};
+      state.fbSettings.dateFrom = fbCfg.dateFrom || "";
+      state.fbSettings.limit = fbCfg.limit || 100;
+      state.fbSettings.syncRequestedAt = Date.now();
+      saveState(false, true);
+      const dtBr = fbCfg.dateFrom ? fbCfg.dateFrom.split("-").reverse().join("/") : "todas as datas";
+      setFbIndicator(true, `Solicitação enviada via Firebase! O servidor buscará pedidos a partir de ${dtBr} em até 15s.`);
+      if (!silent) showToast(`Buscando pedidos a partir de ${dtBr} via Firebase...`, "success");
+      return;
+    }
     if (!silent) setFbIndicator(null, "Buscando pedidos no Firebird...");
     try {
       const headers = fbCfg.token ? { "X-Api-Token": fbCfg.token } : {};
@@ -3355,6 +3379,13 @@ ${stopsHtml}</body></html>`;
       }
     });
     document.getElementById("btnFbTest").addEventListener("click", testFirebirdBridge);
+    document.getElementById("fbDateFrom").addEventListener("change", () => {
+      saveFbCfg();
+      if (isCloudEnabled()) {
+        const dtBr = fbCfg.dateFrom ? fbCfg.dateFrom.split("-").reverse().join("/") : "todas as datas";
+        setFbIndicator(true, `Data inicial salva (${dtBr}). Clique em Puxar Pedidos Agora para buscar.`);
+      }
+    });
     document.getElementById("btnFbSync").addEventListener("click", () => syncFirebirdOrders(false, false));
     document.getElementById("btnFbRedetect").addEventListener("click", () => syncFirebirdOrders(false, true));
     document.getElementById("fbAutoSync").addEventListener("change", saveFbCfg);
