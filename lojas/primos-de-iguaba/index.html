@@ -1883,13 +1883,17 @@
   }
 
   let isPushingState = false;
+  let lastCloudStateJson = "";
   async function pushStateToServer() {
     if (!serverSyncAvailable && !isCloudEnabled()) return;
+    const snapJson = JSON.stringify(state);
+    if (isCloudEnabled() && snapJson === lastCloudStateJson) return;
     isPushingState = true;
     try {
       if (isCloudEnabled()) {
         const nextVer = (serverStateVersion || 0) + 1;
         await cloudPushState(nextVer);
+        lastCloudStateJson = snapJson;
         serverStateVersion = nextVer;
         serverSyncAvailable = true;
         setNetStatus(true, `Cloud v${serverStateVersion}`);
@@ -1930,6 +1934,7 @@
         serverSyncAvailable = true;
         if (remote && remote.state) {
           state = remote.state;
+          lastCloudStateJson = JSON.stringify(state);
           serverStateVersion = remote.version || 1;
           deduplicateDeliveries();
           saveState(true);
@@ -1976,6 +1981,7 @@
         const remote = await cloudPullState();
         if (remote && remote.version > serverStateVersion && remote.state) {
           state = remote.state;
+          lastCloudStateJson = JSON.stringify(state);
           serverStateVersion = remote.version;
           saveState(true);
           refreshDriverSelects();
@@ -3121,13 +3127,22 @@ ${stopsHtml}</body></html>`;
     };
     try { localStorage.setItem(LS_FB, JSON.stringify(fbCfg)); } catch (_) {}
     if (state) {
-      state.fbSettings = {
-        dateFrom: fbCfg.dateFrom,
-        limit: fbCfg.limit,
-        autoSync: fbCfg.autoSync,
-        updatedAt: nowTs
-      };
-      saveState(false, isCloudEnabled());
+      const prevSet = state.fbSettings || {};
+      const changed = (
+        String(prevSet.dateFrom || "") !== String(fbCfg.dateFrom || "") ||
+        Number(prevSet.limit || 100) !== Number(fbCfg.limit || 100) ||
+        Boolean(prevSet.autoSync) !== Boolean(fbCfg.autoSync)
+      );
+      if (changed) {
+        state.fbSettings = {
+          ...prevSet,
+          dateFrom: fbCfg.dateFrom,
+          limit: fbCfg.limit,
+          autoSync: fbCfg.autoSync,
+          updatedAt: nowTs
+        };
+        saveState(false, isCloudEnabled());
+      }
     }
     setupFbAutoSync();
   }
@@ -3249,8 +3264,9 @@ ${stopsHtml}</body></html>`;
   }
 
   async function syncFirebirdOrders(silent = false, redetectar = false) {
-    saveFbCfg();
+    if (!silent) saveFbCfg();
     if (isLocalBridgeDisabledInCloud()) {
+      if (silent) return;
       if (!state.fbSettings) state.fbSettings = {};
       state.fbSettings.dateFrom = fbCfg.dateFrom || "";
       state.fbSettings.limit = fbCfg.limit || 100;
@@ -3258,9 +3274,10 @@ ${stopsHtml}</body></html>`;
       saveState(false, true);
       const dtBr = fbCfg.dateFrom ? fbCfg.dateFrom.split("-").reverse().join("/") : "todas as datas";
       setFbIndicator(true, `Solicitação enviada via Firebase! O servidor buscará pedidos a partir de ${dtBr} em até 15s.`);
-      if (!silent) showToast(`Buscando pedidos a partir de ${dtBr} via Firebase...`, "success");
+      showToast(`Buscando pedidos a partir de ${dtBr} via Firebase...`, "success");
       return;
     }
+    if (silent) saveFbCfg();
     if (!silent) setFbIndicator(null, "Buscando pedidos no Firebird...");
     try {
       const headers = fbCfg.token ? { "X-Api-Token": fbCfg.token } : {};
