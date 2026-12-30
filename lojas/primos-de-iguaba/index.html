@@ -3937,6 +3937,7 @@ ${stopsHtml}</body></html>`;
   }
 
   async function fetchServerLicenseStatus(forceOpenIfExpired = false) {
+    if (typeof isLocalBridgeDisabledInCloud === "function" && isLocalBridgeDisabledInCloud()) return;
     try {
       const base = getLicenseApiBase();
       const resp = await fetch(`${base}/api/license/status`, { cache: "no-store", headers: getLicenseApiHeaders() });
