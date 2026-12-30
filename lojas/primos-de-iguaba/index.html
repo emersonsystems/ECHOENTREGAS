@@ -3903,7 +3903,70 @@ ${stopsHtml}</body></html>`;
     }
   }
 
+  function getSyncedCloudLicense() {
+    if (!isCloudEnabled() || !state || !state.cloudLicense || !state.cloudLicense.mode) return null;
+    const cl = state.cloudLicense;
+    const devCode = cl.deviceCode || (state.license && state.license.deviceCode) || "CE-0000-0000";
+    if (cl.mode === "active" && cl.lifetime) {
+      return {
+        mode: "active",
+        lifetime: true,
+        daysLeft: 9999,
+        expLabel: cl.expLabel || "Vitalícia",
+        lic: { deviceCode: devCode },
+        fromServer: true
+      };
+    }
+    if (cl.mode === "expired") {
+      return {
+        mode: "expired",
+        lifetime: false,
+        daysLeft: 0,
+        expLabel: cl.expLabel || "Expirado",
+        lic: { deviceCode: devCode },
+        fromServer: true
+      };
+    }
+    const ymd = String(cl.expYmd || "").replace(/[^0-9]/g, "");
+    if (ymd.length === 8) {
+      const y = Number(ymd.slice(0, 4));
+      const m = Number(ymd.slice(4, 6));
+      const d = Number(ymd.slice(6, 8));
+      const expTs = new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+      const now = Date.now();
+      if (now > expTs) {
+        return {
+          mode: "expired",
+          lifetime: false,
+          daysLeft: 0,
+          expLabel: cl.expLabel || formatYmdBr(ymd),
+          lic: { deviceCode: devCode },
+          fromServer: true
+        };
+      }
+      const daysLeft = Math.max(1, Math.ceil((expTs - now) / 86400000));
+      return {
+        mode: cl.mode === "trial" ? "trial" : "active",
+        lifetime: false,
+        daysLeft,
+        expLabel: cl.expLabel || formatYmdBr(ymd),
+        lic: { deviceCode: devCode },
+        fromServer: true
+      };
+    }
+    return {
+      mode: cl.mode === "trial" ? "trial" : "active",
+      lifetime: !!cl.lifetime,
+      daysLeft: Number(cl.daysLeft || 0),
+      expLabel: cl.expLabel || "",
+      lic: { deviceCode: devCode },
+      fromServer: true
+    };
+  }
+
   function getLicenseStatus() {
+    const cloudLic = getSyncedCloudLicense();
+    if (cloudLic) return cloudLic;
     if (serverLicenseCache && serverLicenseCache.loaded) {
       return {
         mode: serverLicenseCache.mode,
