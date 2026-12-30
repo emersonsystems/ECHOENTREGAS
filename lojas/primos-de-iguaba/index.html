@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Echo Entregas</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0f1d'/%3E%3Cpath d='M14 20h26l8 12-8 12H14l8-12z' fill='%2306b6d4'/%3E%3Ccircle cx='44' cy='44' r='7' fill='%238b5cf6'/%3E%3C/svg%3E">
 <style>
   :root {
     --bg: #0a0f1d;
@@ -5018,6 +5019,14 @@ ${stopsHtml}</body></html>`;
   }
 
   async function pullCompanyFromFirebird(silent = false) {
+    if (typeof isLocalBridgeDisabledInCloud === "function" && isLocalBridgeDisabledInCloud()) {
+      const msg = document.getElementById("compMsg");
+      if (!silent && msg) {
+        msg.style.color = "var(--accent)";
+        msg.textContent = "No modo nuvem, os dados da empresa são sincronizados automaticamente pelo Firebase a partir do PC servidor.";
+      }
+      return false;
+    }
     const msg = document.getElementById("compMsg");
     const btn = document.getElementById("btnPullCompanyFb");
     if (!silent && msg) {
